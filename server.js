@@ -48,11 +48,15 @@ app.use(helmet());
 // CORS CONFIGURATION
 // ==========================================
 
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  "http://localhost:5173",
+  "https://employeeproject1.netlify.app",
+].filter(Boolean);
+
 app.use(
   cors({
-    origin:
-      process.env.FRONTEND_URL ||
-      "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
     methods: [
       "GET",
