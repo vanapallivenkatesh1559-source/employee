@@ -91,6 +91,31 @@ const canAccessEmployee = async (user, employeeId) => {
 };
 
 // ==================================================
+// RESOLVE EMPLOYEE FOR SELF-SERVICE OR ADMIN REQUEST
+// ==================================================
+
+const resolveEmployeeForRead = async (req) => {
+  // A trainee can only access their own employee records.
+  if (req.user?.role === "trainee") {
+    return await getEmployeeId(req.user);
+  }
+
+  // Admins and team leads must supply an employee ID.
+  const employeeId = req.params?.employeeId;
+
+  if (!isValidId(employeeId)) {
+    return null;
+  }
+
+  const allowed = await canAccessEmployee(
+    req.user,
+    employeeId
+  );
+
+  return allowed ? employeeId : null;
+};
+
+// ==================================================
 // CHECK TRAINING MANAGEMENT PERMISSION
 // ==================================================
 
@@ -116,7 +141,8 @@ const canManageTraining = async (user, training) => {
 // ==================================================
 
 const syncTrainingProgress = async (trainingId) => {
-  const trainingRecord = await EmployeeTraining.findById(trainingId);
+  const trainingRecord =
+    await EmployeeTraining.findById(trainingId);
 
   if (!trainingRecord) {
     throw new Error("Employee training assignment not found");
@@ -668,24 +694,21 @@ exports.assignTraining = async (req, res) => {
 
 // ==================================================
 // 6. GET EMPLOYEE TRAINING
+// GET /api/trainings/my
 // GET /api/trainings/employee/:employeeId
 // ==================================================
 
 exports.getEmployeeTraining = async (req, res) => {
   try {
-    const { employeeId } = req.params;
+    const employeeId = await resolveEmployeeForRead(req);
 
-    if (!isValidId(employeeId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid employee ID",
-      });
-    }
-
-    if (!(await canAccessEmployee(req.user, employeeId))) {
+    if (!employeeId) {
       return res.status(403).json({
         success: false,
-        message: "You cannot view this employee's training",
+        message:
+          req.user?.role === "trainee"
+            ? "Your account is not linked to an active employee record"
+            : "You cannot view this employee's training",
       });
     }
 
@@ -878,24 +901,21 @@ exports.assignTask = async (req, res) => {
 
 // ==================================================
 // 8. GET EMPLOYEE TASKS
+// GET /api/trainings/tasks/my
 // GET /api/trainings/tasks/employee/:employeeId
 // ==================================================
 
 exports.getEmployeeTasks = async (req, res) => {
   try {
-    const { employeeId } = req.params;
+    const employeeId = await resolveEmployeeForRead(req);
 
-    if (!isValidId(employeeId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid employee ID",
-      });
-    }
-
-    if (!(await canAccessEmployee(req.user, employeeId))) {
+    if (!employeeId) {
       return res.status(403).json({
         success: false,
-        message: "You cannot view this employee's tasks",
+        message:
+          req.user?.role === "trainee"
+            ? "Your account is not linked to an active employee record"
+            : "You cannot view this employee's tasks",
       });
     }
 
@@ -1334,24 +1354,21 @@ exports.submitDailyReport = async (req, res) => {
 
 // ==================================================
 // 12. GET DAILY REPORTS
+// GET /api/trainings/reports/my
 // GET /api/trainings/reports/employee/:employeeId
 // ==================================================
 
 exports.getDailyReports = async (req, res) => {
   try {
-    const { employeeId } = req.params;
+    const employeeId = await resolveEmployeeForRead(req);
 
-    if (!isValidId(employeeId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid employee ID",
-      });
-    }
-
-    if (!(await canAccessEmployee(req.user, employeeId))) {
+    if (!employeeId) {
       return res.status(403).json({
         success: false,
-        message: "You cannot view this employee's reports",
+        message:
+          req.user?.role === "trainee"
+            ? "Your account is not linked to an active employee record"
+            : "You cannot view this employee's reports",
       });
     }
 
@@ -1494,7 +1511,6 @@ exports.evaluateEmployee = async (req, res) => {
       evaluationDate,
     } = req.body || {};
 
-    // Validate required IDs.
     if (!employee || !training) {
       return res.status(400).json({
         success: false,
@@ -1509,7 +1525,6 @@ exports.evaluateEmployee = async (req, res) => {
       });
     }
 
-    // Validate the three evaluation scores.
     const scores = {
       technicalScore,
       communicationScore,
@@ -1536,7 +1551,6 @@ exports.evaluateEmployee = async (req, res) => {
     const numericCommunicationScore = Number(communicationScore);
     const numericPerformanceScore = Number(performanceScore);
 
-    // Validate recommendation against the model enum.
     const allowedRecommendations = [
       "Pass",
       "Fail",
@@ -1552,7 +1566,6 @@ exports.evaluateEmployee = async (req, res) => {
       });
     }
 
-    // Verify that this training assignment belongs to this employee.
     const trainingRecord = await EmployeeTraining.findOne({
       _id: training,
       employee,
@@ -1565,7 +1578,6 @@ exports.evaluateEmployee = async (req, res) => {
       });
     }
 
-    // Only admins and the assigned team lead can evaluate.
     if (!(await canManageTraining(req.user, trainingRecord))) {
       return res.status(403).json({
         success: false,
@@ -1582,7 +1594,6 @@ exports.evaluateEmployee = async (req, res) => {
       });
     }
 
-    // Calculate average of all three scores.
     const overallScore = Math.round(
       (
         numericTechnicalScore +
@@ -1606,17 +1617,13 @@ exports.evaluateEmployee = async (req, res) => {
       employee,
       training,
       evaluatedBy: evaluatorUserId,
-
       technicalScore: numericTechnicalScore,
       communicationScore: numericCommunicationScore,
       performanceScore: numericPerformanceScore,
-
       overallScore,
-
       strengths: String(strengths || "").trim(),
       weaknesses: String(weaknesses || "").trim(),
       feedback: String(feedback || "").trim(),
-
       recommendation,
       evaluationDate: parsedEvaluationDate,
     });
@@ -1651,24 +1658,21 @@ exports.evaluateEmployee = async (req, res) => {
 
 // ==================================================
 // 15. GET EMPLOYEE EVALUATIONS
+// GET /api/trainings/evaluations/my
 // GET /api/trainings/evaluations/employee/:employeeId
 // ==================================================
 
 exports.getEmployeeEvaluations = async (req, res) => {
   try {
-    const { employeeId } = req.params;
+    const employeeId = await resolveEmployeeForRead(req);
 
-    if (!isValidId(employeeId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid employee ID",
-      });
-    }
-
-    if (!(await canAccessEmployee(req.user, employeeId))) {
+    if (!employeeId) {
       return res.status(403).json({
         success: false,
-        message: "You cannot view this employee's evaluations",
+        message:
+          req.user?.role === "trainee"
+            ? "Your account is not linked to an active employee record"
+            : "You cannot view this employee's evaluations",
       });
     }
 
@@ -1683,7 +1687,6 @@ exports.getEmployeeEvaluations = async (req, res) => {
           select: "name email",
         },
       })
-      // evaluatedBy references User, so populate User directly.
       .populate("evaluatedBy", "name email role")
       .sort({ evaluationDate: -1 });
 

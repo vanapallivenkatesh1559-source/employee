@@ -2,7 +2,6 @@
 const authorizeRoles = (...allowedRoles) => {
   return (req, res, next) => {
     try {
-      // Check authentication
       if (!req.user) {
         return res.status(401).json({
           success: false,
@@ -10,19 +9,30 @@ const authorizeRoles = (...allowedRoles) => {
         });
       }
 
-      // Check allowed roles
-      if (!allowedRoles.includes(req.user.role)) {
+      const userRole = String(req.user.role || "")
+        .trim()
+        .toLowerCase();
+
+      const normalizedAllowedRoles = allowedRoles.map((role) =>
+        String(role).trim().toLowerCase()
+      );
+
+      console.log("ROLE AUTHORIZATION CHECK:", {
+        userId: req.user._id,
+        userRole,
+        allowedRoles: normalizedAllowedRoles,
+      });
+
+      if (!normalizedAllowedRoles.includes(userRole)) {
         return res.status(403).json({
           success: false,
           message: "You do not have permission",
-          userRole: req.user.role,
-          allowedRoles,
+          userRole,
+          allowedRoles: normalizedAllowedRoles,
         });
       }
 
-      // User has permission
-      return next();
-
+      next();
     } catch (error) {
       console.error("Role Middleware Error:", error);
 
@@ -34,5 +44,4 @@ const authorizeRoles = (...allowedRoles) => {
   };
 };
 
-// Named export
 module.exports = { authorizeRoles };

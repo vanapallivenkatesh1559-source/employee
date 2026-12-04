@@ -2,7 +2,6 @@
 const express = require("express");
 const router = express.Router();
 
-// Employee controller functions
 const {
   createEmployee,
   getEmployees,
@@ -11,42 +10,44 @@ const {
   deactivateEmployee,
 } = require("../controllers/employeeController");
 
-// Middleware imports (only once)
 const { protect } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
+
+console.log("EMPLOYEE ROUTES LOADED");
 
 // All employee routes require authentication
 router.use(protect);
 
-// Get all employees
+// GET all employees
+// Used by Training, Reports and Evaluations dropdowns
 router.get(
   "/",
   authorizeRoles("super_admin", "admin", "team_lead"),
   getEmployees
 );
 
-// Get employee by ID
+// GET employee by ID
 router.get(
   "/:id",
   authorizeRoles("super_admin", "admin", "team_lead", "trainee"),
   getEmployeeById
 );
 
-// Create employee
+// CREATE employee
 router.post(
   "/",
   authorizeRoles("super_admin", "admin"),
   createEmployee
 );
 
-// Update employee
+// UPDATE employee
 router.put(
   "/:id",
   authorizeRoles("super_admin", "admin"),
   updateEmployee
 );
 
-// Deactivate employee
+// DEACTIVATE employee
 router.patch(
   "/:id/deactivate",
   authorizeRoles("super_admin", "admin"),

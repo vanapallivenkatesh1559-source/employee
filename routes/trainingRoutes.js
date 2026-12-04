@@ -59,10 +59,7 @@ router.post(
 
 // Get all training programs
 // GET /api/trainings
-router.get(
-  "/",
-  getTrainings
-);
+router.get("/", getTrainings);
 
 // Update training program
 // PUT /api/trainings/:id
@@ -92,7 +89,15 @@ router.post(
   assignTraining
 );
 
-// Get employee training assignments
+// Trainee gets their own training
+// GET /api/trainings/my
+router.get(
+  "/my",
+  authorizeRoles("trainee"),
+  getEmployeeTraining
+);
+
+// Get training for a specific employee
 // GET /api/trainings/employee/:employeeId
 router.get(
   "/employee/:employeeId",
@@ -111,7 +116,15 @@ router.post(
   assignTask
 );
 
-// Get employee tasks
+// Trainee gets their own tasks
+// GET /api/trainings/tasks/my
+router.get(
+  "/tasks/my",
+  authorizeRoles("trainee"),
+  getEmployeeTasks
+);
+
+// Get tasks for a specific employee
 // GET /api/trainings/tasks/employee/:employeeId
 router.get(
   "/tasks/employee/:employeeId",
@@ -146,7 +159,15 @@ router.post(
   submitDailyReport
 );
 
-// Get employee daily reports
+// Trainee gets their own reports
+// GET /api/trainings/reports/my
+router.get(
+  "/reports/my",
+  authorizeRoles("trainee"),
+  getDailyReports
+);
+
+// Get reports for a specific employee
 // GET /api/trainings/reports/employee/:employeeId
 router.get(
   "/reports/employee/:employeeId",
@@ -173,7 +194,15 @@ router.post(
   evaluateEmployee
 );
 
-// Get employee training evaluation history
+// Trainee gets their own evaluations
+// GET /api/trainings/evaluations/my
+router.get(
+  "/evaluations/my",
+  authorizeRoles("trainee"),
+  getEmployeeEvaluations
+);
+
+// Get evaluations for a specific employee
 // GET /api/trainings/evaluations/employee/:employeeId
 router.get(
   "/evaluations/employee/:employeeId",

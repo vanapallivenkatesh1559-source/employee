@@ -14,7 +14,7 @@ const {
 // Public login
 router.post("/login", login);
 
-// Protected profile
+// Protected user profile
 router.get("/profile", protect, getProfile);
 
 module.exports = router;
