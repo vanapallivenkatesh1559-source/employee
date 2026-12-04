@@ -33,7 +33,7 @@ const {
 
   evaluateEmployee,
   getEmployeeEvaluations,
-} = require("../controllers/TrainingController");
+} = require("../controllers/trainingController");
 
 // ==========================================
 // ROUTER INITIALIZATION
