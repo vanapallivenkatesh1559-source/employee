@@ -780,7 +780,6 @@ exports.assignTask = async (req, res) => {
     } = req.body || {};
 
     if (
-      !training ||
       !title ||
       !description ||
       !employee ||
@@ -794,10 +793,23 @@ exports.assignTask = async (req, res) => {
       });
     }
 
-    if (!isValidId(training) || !isValidId(employee)) {
+    if (
+      (training && !isValidId(training)) ||
+      !isValidId(employee)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid training or employee ID",
+      });
+    }
+
+    const employeeRecord = await Employee.findById(employee)
+      .select("_id");
+
+    if (!employeeRecord) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found",
       });
     }
 
@@ -834,31 +846,40 @@ exports.assignTask = async (req, res) => {
       });
     }
 
-    const trainingRecord = await EmployeeTraining.findById(training);
+    let trainingRecord = null;
 
-    if (!trainingRecord) {
-      return res.status(404).json({
-        success: false,
-        message: "Employee training assignment not found",
-      });
-    }
+    if (training) {
+      trainingRecord = await EmployeeTraining.findById(training);
 
-    if (String(trainingRecord.employee) !== String(employee)) {
-      return res.status(400).json({
-        success: false,
-        message: "Task employee does not match training assignment",
-      });
-    }
+      if (!trainingRecord) {
+        return res.status(404).json({
+          success: false,
+          message: "Employee training assignment not found",
+        });
+      }
 
-    if (!(await canManageTraining(req.user, trainingRecord))) {
+      if (String(trainingRecord.employee) !== String(employee)) {
+        return res.status(400).json({
+          success: false,
+          message: "Task employee does not match training assignment",
+        });
+      }
+
+      if (!(await canManageTraining(req.user, trainingRecord))) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot assign tasks to this training",
+        });
+      }
+    } else if (!(await canAccessEmployee(req.user, employee))) {
       return res.status(403).json({
         success: false,
-        message: "You cannot assign tasks to this training",
+        message: "You cannot assign tasks to this employee",
       });
     }
 
     const task = await TrainingTask.create({
-      training,
+      ...(training ? { training } : {}),
       title: String(title).trim(),
       description: String(description).trim(),
       employee,
@@ -870,7 +891,9 @@ exports.assignTask = async (req, res) => {
       evaluationCriteria: String(evaluationCriteria).trim(),
     });
 
-    const updatedTraining = await syncTrainingProgress(training);
+    const updatedTraining = training
+      ? await syncTrainingProgress(training)
+      : null;
 
     const populatedTask = await TrainingTask.findById(task._id)
       .populate("assignedBy", "name email role")
@@ -886,8 +909,8 @@ exports.assignTask = async (req, res) => {
       success: true,
       message: "Task assigned successfully",
       task: populatedTask,
-      trainingProgress: updatedTraining.progress,
-      trainingStatus: updatedTraining.status,
+      trainingProgress: updatedTraining?.progress,
+      trainingStatus: updatedTraining?.status,
     });
   } catch (error) {
     console.error("ASSIGN TASK ERROR:", error);
@@ -1043,14 +1066,16 @@ exports.updateTaskStatus = async (req, res) => {
 
     await task.save();
 
-    const updatedTraining = await syncTrainingProgress(task.training);
+    const updatedTraining = task.training
+      ? await syncTrainingProgress(task.training)
+      : null;
 
     return res.status(200).json({
       success: true,
       message: "Task status updated successfully",
       task,
-      trainingProgress: updatedTraining.progress,
-      trainingStatus: updatedTraining.status,
+      trainingProgress: updatedTraining?.progress,
+      trainingStatus: updatedTraining?.status,
     });
   } catch (error) {
     console.error("UPDATE TASK STATUS ERROR:", error);
@@ -1138,16 +1163,22 @@ exports.reviewTask = async (req, res) => {
       });
     }
 
-    const trainingRecord = await EmployeeTraining.findById(task.training);
+    const trainingRecord = task.training
+      ? await EmployeeTraining.findById(task.training)
+      : null;
 
-    if (!trainingRecord) {
+    if (task.training && !trainingRecord) {
       return res.status(404).json({
         success: false,
         message: "Training assignment not found",
       });
     }
 
-    if (!(await canManageTraining(req.user, trainingRecord))) {
+    const canReview = trainingRecord
+      ? await canManageTraining(req.user, trainingRecord)
+      : await canAccessEmployee(req.user, task.employee);
+
+    if (!canReview) {
       return res.status(403).json({
         success: false,
         message: "You cannot review this task",
@@ -1180,7 +1211,9 @@ exports.reviewTask = async (req, res) => {
 
     await task.save();
 
-    const updatedTraining = await syncTrainingProgress(task.training);
+    const updatedTraining = task.training
+      ? await syncTrainingProgress(task.training)
+      : null;
 
     const populatedTask = await TrainingTask.findById(task._id)
       .populate("assignedBy", "name email role")
@@ -1190,8 +1223,8 @@ exports.reviewTask = async (req, res) => {
       success: true,
       message: "Task reviewed successfully",
       task: populatedTask,
-      trainingProgress: updatedTraining.progress,
-      trainingStatus: updatedTraining.status,
+      trainingProgress: updatedTraining?.progress,
+      trainingStatus: updatedTraining?.status,
     });
   } catch (error) {
     console.error("REVIEW TASK ERROR:", error);

@@ -17,6 +17,10 @@ const {
   getEmployeeAttendance,
   getTrainingAttendance,
   getAttendanceSummary,
+  getLeaveRequests,
+  getMyLeaveRequests,
+  createLeaveRequest,
+  reviewLeaveRequest,
 } = require("../controllers/TrainingAttendanceController");
 
 console.log("TRAINING ATTENDANCE ROUTES FILE LOADED");
@@ -27,6 +31,21 @@ console.log("TRAINING ATTENDANCE ROUTES FILE LOADED");
 // ==========================================
 
 router.use(protect);
+
+// GET /api/trainings/attendance/requests
+router.get("/requests", getLeaveRequests);
+
+// GET /api/trainings/attendance/requests/mine
+router.get("/requests/mine", getMyLeaveRequests);
+
+// POST /api/trainings/attendance/requests
+router.post("/requests", createLeaveRequest);
+
+// PATCH /api/trainings/attendance/requests/:requestId/status
+router.patch(
+  "/requests/:requestId/status",
+  reviewLeaveRequest
+);
 
 // ==========================================
 // 1. MARK ATTENDANCE

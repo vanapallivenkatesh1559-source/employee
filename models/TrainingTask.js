@@ -7,7 +7,6 @@ const trainingTaskSchema = new mongoose.Schema(
     training: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "EmployeeTraining",
-      required: true,
     },
 
     // Task information
