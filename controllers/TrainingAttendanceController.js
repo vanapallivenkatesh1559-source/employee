@@ -588,7 +588,7 @@ exports.getEmployeeAttendance = async (req, res) => {
           startDate: { $lte: currentDate },
         },
       ],
-    }).select("requestType startDate endDate");
+    }).select("requestType status startDate endDate");
 
     const approvedLeaveRanges = [];
     const pendingAbsenceRanges = [];
@@ -616,10 +616,22 @@ exports.getEmployeeAttendance = async (req, res) => {
       }
     });
 
-    const leaveRanges = mergeDayRanges(approvedLeaveRanges);
+    const approvedRanges = mergeDayRanges(approvedLeaveRanges);
+    const approvedPresentRanges = approvedRanges
+      .filter((range) => range.start <= currentDay)
+      .map((range) => ({
+        start: range.start,
+        end: Math.min(range.end, currentDay),
+      }));
+    const upcomingApprovedLeaveRanges = approvedRanges
+      .filter((range) => range.end > currentDay)
+      .map((range) => ({
+        start: Math.max(range.start, currentDay + 1),
+        end: range.end,
+      }));
     const absenceRanges = subtractDayRanges(
       mergeDayRanges(pendingAbsenceRanges),
-      leaveRanges
+      approvedRanges
     );
 
     const attendanceByDate = new Map();
@@ -640,7 +652,7 @@ exports.getEmployeeAttendance = async (req, res) => {
 
     attendanceByDate.forEach((statuses, day) => {
       if (
-        isDayInRanges(day, leaveRanges) ||
+        isDayInRanges(day, approvedRanges) ||
         isDayInRanges(day, absenceRanges)
       ) {
         return;
@@ -655,8 +667,9 @@ exports.getEmployeeAttendance = async (req, res) => {
       }
     });
 
+    present += countDayRanges(approvedPresentRanges);
     absent += countDayRanges(absenceRanges);
-    leave += countDayRanges(leaveRanges);
+    leave += countDayRanges(upcomingApprovedLeaveRanges);
 
     const totalCounted = present + absent;
 
