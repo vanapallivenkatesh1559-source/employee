@@ -19,6 +19,7 @@ const {
   getAttendanceSummary,
   getLeaveRequests,
   getMyLeaveRequests,
+  updateMyLeaveReason,
   createLeaveRequest,
   reviewLeaveRequest,
 } = require("../controllers/TrainingAttendanceController");
@@ -37,6 +38,12 @@ router.get("/requests", getLeaveRequests);
 
 // GET /api/trainings/attendance/requests/mine
 router.get("/requests/mine", getMyLeaveRequests);
+
+// PATCH /api/trainings/attendance/requests/:requestId/reason
+router.patch(
+  "/requests/:requestId/reason",
+  updateMyLeaveReason
+);
 
 // POST /api/trainings/attendance/requests
 router.post("/requests", createLeaveRequest);

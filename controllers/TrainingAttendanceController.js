@@ -974,6 +974,77 @@ exports.getMyLeaveRequests = async (req, res) => {
   }
 };
 
+exports.updateMyLeaveReason = async (req, res) => {
+  try {
+    if (!isTrainee(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only employees can edit their own leave reason",
+      });
+    }
+
+    const { requestId } = req.params;
+
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid leave request ID",
+      });
+    }
+
+    const reason =
+      typeof req.body?.reason === "string"
+        ? req.body.reason.trim()
+        : "";
+
+    if (!reason || reason.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Provide a reason of 1 to 1000 characters",
+      });
+    }
+
+    const employeeId = await getEmployeeId(req.user);
+
+    if (!employeeId) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is not linked to an employee record",
+      });
+    }
+
+    const record = await LeaveRequest.findOneAndUpdate(
+      { _id: requestId, employee: employeeId },
+      { $set: { reason } },
+      { new: true, runValidators: true }
+    );
+
+    if (!record) {
+      return res.status(404).json({
+        success: false,
+        message: "Leave request not found",
+      });
+    }
+
+    const populatedRecord = await populateLeaveRequest(
+      LeaveRequest.findById(record._id)
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Leave reason updated successfully",
+      record: populatedRecord,
+    });
+  } catch (error) {
+    console.error("Update Leave Reason Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update leave reason",
+    });
+  }
+};
+
 exports.createLeaveRequest = async (req, res) => {
   try {
     const user = req.user;
